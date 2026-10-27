@@ -1,0 +1,43 @@
+# HEBI Robot Config file
+# See https://github.com/HebiRobotics/robot-config/blob/main/README.adoc
+
+# R-Series 4-DoF Arm
+version: 1.1
+# Factory module families/names (J1_base, J2_shoulder, J3_elbow, J4_wrist).
+# From hebi-arm-control-test/load_pin.py FACTORY_*. Update if modules change.
+families: ["R8-16+", "R8-16+", "R8-16+", "R8-3+"]
+names: ["R8-00588", "R8-00602", "R8-00615", "R8-00610"]
+hrdf: "hrdf/A-2240-04.hrdf"
+
+gains:
+  default: "gains/A-2240-04.xml"
+
+feedback_frequency: 100 # [Hz]
+command_lifetime: 0.25 # [s]
+
+user_data:
+  # IK Seed positions for inverse kinematics
+  ik_seed_pos: [0.01, 1.0, 2.5, 1.5]
+
+  # Home Position
+  home_position: [0.0, 1.0, 2.0, 0.0]
+
+plugins:
+  - type: GravityCompensationEffort
+    name: gravComp
+    enabled: true
+    ramp_time: 5
+
+  - type: DynamicsCompensationEffort
+    name: dynamicsComp
+    enabled: true
+    ramp_time: 5
+
+  # Kits with a gas spring need to add a shoulder compensation torque.
+  # It should be around -7 Nm for most kits, but it may need to be tuned
+  # for your specific setup.
+  - name: 'gasSpringCompensation'
+    type: EffortOffset
+    enabled: false
+    ramp_time: 5
+    offset: [0, -7, 0, 0]

@@ -13,6 +13,7 @@
   <depend>tf2</depend>
   <depend>tf2_ros</depend>
   <depend>quad_utils</depend>
+  <depend>RBDL</depend>
   <depend>quad_msgs</depend>
   <depend>controller_interface</depend>
   <depend>hardware_interface</depend>

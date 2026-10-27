@@ -21,6 +21,7 @@
         estimate: state/estimate
         trajectory: state/trajectory
         grfs: state/grfs
+        arm_joints: state/arm_joints
       control:
         grfs: control/grfs
         trajectory: control/trajectory
@@ -29,6 +30,7 @@
         restart_flag: control/restart_flag
         leg_override: control/leg_override
         single_joint_command: control/single_joint_command
+        arm_command: control/arm_command
       cmd_vel: cmd_vel
       heartbeat:
         robot: heartbeat/robot

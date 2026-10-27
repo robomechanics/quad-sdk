@@ -7,6 +7,7 @@
         ground_truth: state/ground_truth
         estimate: state/estimate
         trajectory: state/trajectory
+        arm_joints: state/arm_joints
       local_plan: local_plan
       heartbeat:
         remote: heartbeat/remote
@@ -19,6 +20,7 @@
         mode: control/mode
         single_joint_command: control/single_joint_command
         restart_flag: control/restart_flag
+        arm_command: control/arm_command
       mocap: /mocap_node/quad/pose
       cmd_vel: cmd_vel
       cmd_vel_stamped: cmd_vel_stamped

@@ -45,6 +45,15 @@ else()
   message(STATUS "ONNX Runtime not found — building without learned policy support")
 endif()
 
+# HEBI C++ API is optional — only needed for the Go2-W + HEBI arm interface
+# (apt: ros-jazzy-hebi-cpp-api)
+find_package(hebi_cpp_api QUIET)
+if(hebi_cpp_api_FOUND)
+  message(STATUS "Found hebi_cpp_api — building UnitreeHebiInterface")
+else()
+  message(STATUS "hebi_cpp_api not found — building without HEBI arm support")
+endif()
+
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -86,6 +95,11 @@ if(ONNXRUNTIME_LIB)
   list(APPEND ROBOT_DRIVER_SOURCES src/controllers/learned_policy.cpp)
 endif()
 
+if(hebi_cpp_api_FOUND)
+  list(APPEND ROBOT_DRIVER_SOURCES
+    src/hardware_interfaces/unitree_hebi_interface.cpp)
+endif()
+
 add_library(robot_driver SHARED ${ROBOT_DRIVER_SOURCES})
 
 target_include_directories(robot_driver PUBLIC
@@ -123,6 +137,11 @@ if(ONNXRUNTIME_LIB)
   if(ONNXRUNTIME_CUDA_PROVIDER)
     target_link_libraries(robot_driver ${ONNXRUNTIME_CUDA_PROVIDER})
   endif()
+endif()
+
+if(hebi_cpp_api_FOUND)
+  target_compile_definitions(robot_driver PUBLIC HAS_HEBI)
+  ament_target_dependencies(robot_driver hebi_cpp_api)
 endif()
 
 ament_target_dependencies(robot_driver

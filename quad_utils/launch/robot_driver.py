@@ -61,6 +61,12 @@ def generate_launch_description():
     namespace = DeclareLaunchArgument('namespace', default_value='robot_1')
     robot_description = DeclareLaunchArgument('robot_description', default_value='')
     use_sim_time = DeclareLaunchArgument('use_sim_time', default_value = 'false')
+    arm = DeclareLaunchArgument('arm', default_value='none',
+                                description='Arm on the robot (none | hebi). hebi requires robot_type:=go2w.')
+    hebi_config = DeclareLaunchArgument(
+        'hebi_config',
+        default_value=PathJoinSubstitution([FindPackageShare('quad_utils'), 'config', 'hebi', 'A-2240-04.cfg.yaml']),
+        description='HEBI robot config (.cfg.yaml) used when arm:=hebi')
 
 
     # Paths to included launch files
@@ -103,6 +109,8 @@ def generate_launch_description():
                     'mocap': LaunchConfiguration('mocap'),
                     'namespace': LaunchConfiguration('namespace'),
                     'robot_type': LaunchConfiguration('robot_type'),
+                    'arm_type': LaunchConfiguration('arm'),
+                    'hebi_config': LaunchConfiguration('hebi_config'),
                     'estimator_id': LaunchConfiguration('estimator'),
                     'debug_estimator_id': LaunchConfiguration('debug_estimator'),
                     'model_path': LaunchConfiguration('model_path'),
@@ -147,6 +155,8 @@ def generate_launch_description():
         namespace,
         robot_description,
         use_sim_time,
+        arm,
+        hebi_config,
 
         # Parse URDF from robot_type
         OpaqueFunction(function=load_robot_params),

@@ -11,6 +11,7 @@
 #include <quad_msgs/msg/robot_state.hpp>
 #include <quad_msgs/msg/body_force_estimate.hpp>
 #include <quad_msgs/msg/foot_contact.hpp>
+#include <quad_msgs/msg/arm_command.hpp>
 #include <quad_utils/function_timer.hpp>
 #include <quad_utils/math_utils.hpp>
 #include <quad_utils/quad_kd2.hpp>
@@ -40,6 +41,9 @@
 #include "robot_driver/hardware_interfaces/hardware_interface.hpp"
 #include "robot_driver/hardware_interfaces/spirit_interface.hpp"
 #include "robot_driver/hardware_interfaces/unitree_interface.hpp"
+#ifdef HAS_HEBI
+#include "robot_driver/hardware_interfaces/unitree_hebi_interface.hpp"
+#endif
 #include "robot_driver/robot_driver_utils.hpp"
 
 #define MATH_PI 3.141592
@@ -138,6 +142,12 @@ class RobotDriver {
   void remoteHeartbeatCallback(const std_msgs::msg::Header::SharedPtr msg);
 
   void cmdVelCallback(const geometry_msgs::msg::Twist::SharedPtr msg);
+
+  /**
+   * @brief Callback for arm joint commands (Go2-W + HEBI arm only).
+   * @param[in] msg Arm joint command (J1..J4)
+   */
+  void armCommandCallback(const quad_msgs::msg::ArmCommand::SharedPtr msg);
   /**
    * @brief Check to make sure required messages are fresh
    */
@@ -208,6 +218,12 @@ class RobotDriver {
 
   /// ROS Subscriber for twist velocity commands (for learned policies)
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
+
+  /// ROS subscriber for arm joint commands (Go2-W + HEBI arm only)
+  rclcpp::Subscription<quad_msgs::msg::ArmCommand>::SharedPtr arm_command_sub_;
+
+  /// ROS publisher for arm joint state (Go2-W + HEBI arm only)
+  rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr arm_state_pub_;
 
   /// ROS publisher for time stamped twist velocity commands
   rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr

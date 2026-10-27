@@ -155,6 +155,28 @@ RobotDriver::RobotDriver(std::shared_ptr<rclcpp::Node> node, int argc,
   quad_utils::loadROSParamDefault(node_, "robot_driver.foot_contact_threshold",
                                   foot_contact_threshold_, 30);
 
+  // Optional arm on the robot's back ("none" or "hebi", Go2-W only).
+  std::string arm_type, hebi_config_path;
+  quad_utils::loadROSParamDefault(node_, "arm_type", arm_type,
+                                  std::string("none"));
+  quad_utils::loadROSParamDefault(node_, "hebi_config", hebi_config_path,
+                                  std::string(""));
+  if (is_hardware_ && arm_type == "hebi") {
+    std::string arm_command_topic, arm_state_topic;
+    quad_utils::loadROSParamDefault(node_, "topics.control.arm_command",
+                                    arm_command_topic,
+                                    std::string("control/arm_command"));
+    quad_utils::loadROSParamDefault(node_, "topics.state.arm_joints",
+                                    arm_state_topic,
+                                    std::string("state/arm_joints"));
+    arm_command_sub_ = node_->create_subscription<quad_msgs::msg::ArmCommand>(
+        arm_command_topic, 10,
+        std::bind(&RobotDriver::armCommandCallback, this,
+                  std::placeholders::_1));
+    arm_state_pub_ = node_->create_publisher<sensor_msgs::msg::JointState>(
+        arm_state_topic, rclcpp::SensorDataQoS());
+  }
+
   // Set up pubs and subs dependent on robot layer
   if (is_hardware_) {
     RCLCPP_INFO(node_->get_logger(), "Loading Hardware Robot Driver");
@@ -181,6 +203,16 @@ RobotDriver::RobotDriver(std::shared_ptr<rclcpp::Node> node, int argc,
   if (is_hardware_) {
     if (robot_name == "spirit" || robot_name == "spirit_rotors") {
       hardware_interface_ = std::make_shared<SpiritInterface>();
+    } else if (robot_name == "go2w" && arm_type == "hebi") {
+#ifdef HAS_HEBI
+      hardware_interface_ =
+          std::make_shared<UnitreeHebiInterface>(hebi_config_path);
+#else
+      RCLCPP_FATAL(node_->get_logger(),
+                   "arm_type=hebi requested but robot_driver was built "
+                   "without hebi_cpp_api (apt: ros-jazzy-hebi-cpp-api)");
+      throw std::runtime_error("robot_driver built without HEBI support");
+#endif
     } else if (robot_name == "go2" || robot_name == "go2w") {
       hardware_interface_ = std::make_shared<UnitreeInterface>(robot_name);
     } else {
@@ -461,6 +493,18 @@ void RobotDriver::remoteHeartbeatCallback(
       remote_heartbeat_received_time_ - remote_heartbeat_sent_time;
 }
 
+void RobotDriver::armCommandCallback(
+    const quad_msgs::msg::ArmCommand::SharedPtr msg) {
+#ifdef HAS_HEBI
+  if (auto* hebi =
+          dynamic_cast<UnitreeHebiInterface*>(hardware_interface_.get())) {
+    hebi->setArmCommand(*msg);
+  }
+#else
+  (void)msg;
+#endif
+}
+
 void RobotDriver::cmdVelCallback(
     const geometry_msgs::msg::Twist::SharedPtr msg) {
   // Ignore non-planar components of desired twist
@@ -551,6 +595,17 @@ bool RobotDriver::updateState() {
         debug_state_estimator_->loadFootContactMsg(fc_msg);
       }
     }
+
+#ifdef HAS_HEBI
+    if (auto* hebi =
+            dynamic_cast<UnitreeHebiInterface*>(hardware_interface_.get())) {
+      sensor_msgs::msg::JointState arm_state_msg;
+      if (hebi->getArmJointState(arm_state_msg)) {
+        arm_state_msg.header.stamp = node_->now();
+        arm_state_pub_->publish(arm_state_msg);
+      }
+    }
+#endif
 
     // For learned controllers on hardware, populate state directly from
     // IMU + joint encoders without requiring mocap or a full state estimator.
