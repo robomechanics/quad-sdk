@@ -2395,7 +2395,7 @@
 <p><strong>EKF noise / bias</strong> (when <code>ekf_estimator</code> is selected): <code>na</code>, <code>nv</code>, <code>ng</code>, <code>ba</code>, <code>bg</code>, <code>nf</code>, <code>nfk</code>, <code>ne</code>, <code>nfh</code>, <code>P0</code>, <code>contact_w</code>, <code>thresh_out</code>, <code>foot_radius</code>, and per-axis <code>bias_{x,y,z,r,p,w}</code>.</p>
 <p><strong>Learned policy:</strong></p>
 <ul>
-<li><code>robot_driver.model_path</code> (string) — absolute path to the ONNX policy file.</li>
+<li><code>robot_driver.model_path</code> (string) — ONNX policy file: a file name in <code>robot_driver/models/</code>, or an absolute path.</li>
 <li><code>robot_driver.policy_inference_rate</code> (double, default: <code>50.0</code>) — Hz.</li>
 <li><code>robot_driver.cmd_vel_filter_const</code>, <code>cmd_vel_scale</code> — applied to policy inputs.</li>
 </ul>
