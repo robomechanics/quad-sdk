@@ -28,3 +28,7 @@ quad_logger/bags/archive/**/*.mcap
 quad_logger/bags/
 quad_logger/bags/archive/
 *.mcap
+
+# Saved trial plots and logs: keep the folder, ignore the contents
+quad_logger/logs/*
+!quad_logger/logs/.gitkeep
