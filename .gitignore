@@ -16,6 +16,9 @@ external/ipopt/*
 !external/ipopt/.gitkeep
 *.csv
 robot_driver/include/robot_driver/models/
+# Policy checkpoints: keep the folder (via its README), ignore the contents
+robot_driver/models/*
+!robot_driver/models/README.md
 matlab_msg_gen/
 
 # Large bag files

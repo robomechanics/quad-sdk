@@ -18,6 +18,7 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 find_package(quad_utils REQUIRED)
 find_package(quad_msgs REQUIRED)
 find_package(Eigen3 REQUIRED)
@@ -126,6 +127,7 @@ if(ONNXRUNTIME_LIB)
 endif()
 
 ament_target_dependencies(robot_driver
+  ament_index_cpp
   rclcpp
   std_msgs
   quad_msgs
@@ -154,6 +156,13 @@ install(
 install(
   DIRECTORY include/
   DESTINATION include
+)
+
+# Policy checkpoints (*.onnx) live in models/ and are gitignored; install them
+# so robot_driver.model_path can name a file relative to this folder.
+install(
+  DIRECTORY models/
+  DESTINATION share/${PROJECT_NAME}/models
 )
 
 install(TARGETS

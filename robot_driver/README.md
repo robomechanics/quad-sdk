@@ -107,7 +107,7 @@ The main control-loop node. Runs at `update_rate` Hz (default 500 Hz). Each iter
 
 **Learned policy:**
 
-* `robot_driver.model_path` (string) — absolute path to the ONNX policy file.
+* `robot_driver.model_path` (string) — ONNX policy file: a file name in `robot_driver/models/`, or an absolute path.
 * `robot_driver.policy_inference_rate` (double, default: `50.0`) — Hz.
 * `robot_driver.cmd_vel_filter_const`, `cmd_vel_scale` — applied to policy inputs.
 

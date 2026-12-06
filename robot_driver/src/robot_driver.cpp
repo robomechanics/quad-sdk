@@ -1,5 +1,9 @@
 #include "robot_driver/robot_driver.hpp"
 
+#include <ament_index_cpp/get_package_share_directory.hpp>
+
+#include <filesystem>
+
 RobotDriver::RobotDriver(std::shared_ptr<rclcpp::Node> node, int argc,
                          char** argv)
     : node_(node), argc_(argc), argv_(argv) {
@@ -87,6 +91,16 @@ RobotDriver::RobotDriver(std::shared_ptr<rclcpp::Node> node, int argc,
                 "to 'motor_limits.torque'");
   }
   quad_utils::loadROSParam(node_, "robot_driver.model_path", model_path_);
+  // A relative model_path names a file in robot_driver/models/ (installed to
+  // the package share); an absolute path is used as given.
+  if (!model_path_.empty() &&
+      std::filesystem::path(model_path_).is_relative()) {
+    model_path_ =
+        (std::filesystem::path(
+             ament_index_cpp::get_package_share_directory("robot_driver")) /
+         "models" / model_path_)
+            .string();
+  }
   quad_utils::loadROSParamDefault(node_, "robot_driver.policy_inference_rate",
                                   policy_inference_rate_, 50.0);
   quad_utils::loadROSParam(node_, "robot_driver.cmd_vel_filter_const",
