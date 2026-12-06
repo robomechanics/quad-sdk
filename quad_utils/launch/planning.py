@@ -227,7 +227,6 @@ def launch_body_force_estimator(context, *args, **kwargs):
             parameters=[body_force_estimator_param_file, 
                     body_force_estimator_topics_file,
             {
-            'robot_type': LaunchConfiguration('robot_type'),
             'use_sim_time' : LaunchConfiguration('use_sim_time')
             }]
         )

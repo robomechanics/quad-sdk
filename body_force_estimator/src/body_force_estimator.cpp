@@ -30,24 +30,12 @@ BodyForceEstimator::BodyForceEstimator(rclcpp::Node::SharedPtr node)
   quad_utils::loadROSParamDefault(node_, "body_force_estimator.cancel_friction",
                                   cancel_friction_, 1);
 
-  // Select which robot's dynamics implementation the runtime pointers point at.
-  // Recognized values: "spirit" (default) and "go2". Anything else falls back
-  // to spirit. See body_force_estimator_dynamics.hpp for the dispatch details.
-  std::string robot_type;
-  quad_utils::loadROSParamDefault(node_, "robot_type", robot_type,
-                                  std::string("spirit"));
-  force_estimation_dynamics::loadRobot(robot_type);
-  RCLCPP_INFO(node_->get_logger(),
-              "body_force_estimator: robot_type='%s' → using %s dynamics",
-              robot_type.c_str(),
-              (robot_type == "go2") ? "Go2" : "Spirit40");
-
   // Optional per-launch override of effort_sign[] — needed to switch between
   // Gazebo (whose estimator_plugin.cpp hardcodes -torque_msg.y() on the hip
   // channel, so Go2 needs effort_sign={1,-1,1} to undo) and real Unitree
   // hardware (unitree_interface passes tau_est() through directly, so
-  // Go2 needs effort_sign={1,1,1}). If the yaml array size != 3, the impl
-  // default (Gazebo-safe {1,-1,1} for Go2, {1,1,1} for Spirit) stays.
+  // Go2 needs effort_sign={1,1,1}). If the yaml array size != 3, the
+  // default in body_force_estimator_dynamics.cpp (Gazebo-safe {1,-1,1}) stays.
   std::vector<double> effort_sign_default = {
       force_estimation_dynamics::effort_sign[0],
       force_estimation_dynamics::effort_sign[1],
@@ -112,11 +100,8 @@ void BodyForceEstimator::update() {
   Eigen::Matrix3d K_O;
   K_O << K_O_, 0, 0, 0, K_O_, 0, 0, 0, K_O_;
 
-  // Wire→URDF preprocessing pulled from the loaded robot dynamics
-  // (joint_scale / joint_offset). See body_force_estimator_dynamics.hpp.
-  // Spirit40 uses {1,-1,1}/{0,0,0} — matches the previous hardcoded
-  // joint_dirs exactly. Go2 uses {1,-1,1}/{0,pi/2,pi} to add the origin
-  // offsets that the wire encoders carry (see quad_utils/config/go2.yaml).
+  // Wire -> model preprocessing uses joint_scale / joint_offset from
+  // body_force_estimator_dynamics.cpp.
 
   if (last_state_msg_ == NULL || last_local_plan_msg_ == NULL) {
     return;
