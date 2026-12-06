@@ -144,6 +144,13 @@ class RobotDriver {
   void checkMessagesForSafety();
 
   /**
+   * @brief Run the ride-along (debug) estimator on the current sensor data
+   *        and store its output for publishing on topics.state.estimate.
+   *        Never feeds the controller.
+   */
+  void updateDebugEstimator();
+
+  /**
    * @brief Update the most recent state message with the given data
    */
   bool updateState();
