@@ -194,6 +194,7 @@ nav:
       - 🔒 Time Sync: rml/time-sync.md
       - 🔒 Motion Capture: rml/mocap.md
       - 🔒 Robot Bringup: rml/robot-bringup.md
+      - 🔒 Stock Controller Bagging: rml/stock-controller-bagging.md
       - 🔒 Hardware Design: rml/hardware-design.md
   - Cite: cite.md
   - Contributing: contributing.md

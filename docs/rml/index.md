@@ -35,6 +35,14 @@ This hub collects everything an RML member needs to bring up Quad-SDK on the lab
 
     [:octicons-arrow-right-24: Field Wi-Fi](field-wifi.md)
 
+-   :material-record-rec:{ .lg .middle } **Bagging the Go2 stock controller**
+
+    ---
+
+    Record every Go2 topic while the stock controller runs, and drive it with scripted or joystick velocity commands.
+
+    [:octicons-arrow-right-24: Stock controller bagging](stock-controller-bagging.md)
+
 -   :material-clock-time-eight:{ .lg .middle } **Time sync (chrony)**
 
     ---
