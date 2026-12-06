@@ -47,6 +47,33 @@ The `LearnedPolicy` base class exposes everything most policies need:
 
 If your policy was trained against IsaacLab's accel observation, this is what you read at inference time.
 
+### Logging body velocity on hardware
+
+On hardware the `learned` controller does not use a state estimator. The driver gives the policy IMU orientation, angular velocity and joint state only, so `state/ground_truth` has **zero body position and zero linear velocity** for the whole run. A bag recorded this way cannot tell you how fast the robot walked.
+
+To get a velocity record, run the EKF as a **ride-along** estimator:
+
+```bash
+ros2 launch quad_utils robot_driver.py \
+    use_sim_time:=false is_hardware:=true \
+    controller:=learned debug_estimator:=ekf_filter
+```
+
+| | `debug_estimator:=none` (default) | `debug_estimator:=ekf_filter` |
+|---|---|---|
+| `state/ground_truth` (what the policy reads) | orientation, angular velocity, joints | unchanged |
+| `state/estimate` | not published | EKF body pose and velocity, at the driver rate |
+
+- The ride-along never feeds the controller. It writes only to `state/estimate`, so the policy's inputs are the same with it on or off.
+- It starts the first time the robot reaches stand (`control/mode` 1) and keeps running after that. Its frame origin is where the robot stood up.
+- `logging.py` already records `state/estimate`, so no logger change is needed.
+- The driver prints `EKF ride-along init: ...` once when it starts. If you do not see that line, the ride-along is not running.
+
+!!! warning "Accuracy while walking is not yet validated"
+    The ride-along has been checked to run and publish on this path, by replaying a recorded Go2 policy run through the driver. Its velocity has **not** been checked against a reference: in that replay it read about 0.1 m/s for a walk commanded at 0.5 m/s. Compare it against mocap or lidar odometry before quoting speeds from it.
+
+For an independent speed reference, the Go2's lidar odometry (`/utlidar/robot_odom`) is on the Unitree DDS domain, which the Quad-SDK logger cannot see. The recorder in [Bagging the Go2 Stock Controller](../rml/stock-controller-bagging.md) records that domain; running it alongside a policy run has not been tried yet.
+
 ### Tips
 
 !!! tip "Match the training observation order"

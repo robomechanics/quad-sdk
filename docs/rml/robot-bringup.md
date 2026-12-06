@@ -84,6 +84,9 @@ Steps 1, 3, 4, 5 run on the **remote laptop**. Step 2 runs **on the robot via SS
 !!! tip "Adjust per setup"
     `robot_driver.py` and `quad_plan.py` accept args that depend on which robot is running and which controller (learned vs MPC) you want. Default args target Go2 with inverse-dynamics control.
 
+!!! tip "Learned-policy runs: turn on the ride-along EKF"
+    With `controller:=learned` the bag has no body velocity unless you add `debug_estimator:=ekf_filter` to the `robot_driver.py` launch. It publishes on `state/estimate` and does not change what the policy sees. See [Logging body velocity on hardware](../tutorials/specialized-controllers.md#logging-body-velocity-on-hardware).
+
 === "1. Mocap (remote)"
 
     Only needed if mocap is in the loop:
