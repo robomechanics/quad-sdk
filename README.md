@@ -53,7 +53,7 @@ Quad-SDK requires ROS2 Jazzy on Ubuntu 24.04. A Docker-based install is also sup
 
 ```bash
 cd ~/ros2_ws/src
-git clone --recurse-submodules https://github.com/robomechanics/quad-sdk.git
+git clone -b devel_ros2 --recurse-submodules https://github.com/robomechanics/quad-sdk.git
 cd quad-sdk && ./setup.sh
 cd ~/ros2_ws && colcon build
 source install/setup.bash

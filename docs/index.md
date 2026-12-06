@@ -66,7 +66,7 @@ Vertically integrated planning, control, estimation, communication, and developm
 
 ```bash
 cd ~/ros2_ws/src
-git clone --recurse-submodules https://github.com/robomechanics/quad-sdk.git
+git clone -b devel_ros2 --recurse-submodules https://github.com/robomechanics/quad-sdk.git
 cd quad-sdk
 chmod +x setup.sh && ./setup.sh
 cd ~/ros2_ws

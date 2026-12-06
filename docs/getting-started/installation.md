@@ -41,7 +41,7 @@ The IPOPT solver inside `nmpc_controller` needs CoinHSL. After cloning the repo:
 # (academic use is free but requires registration)
 
 cd ~/ros2_ws/src
-git clone --recurse-submodules https://github.com/robomechanics/quad-sdk.git
+git clone -b devel_ros2 --recurse-submodules https://github.com/robomechanics/quad-sdk.git
 cd quad-sdk
 
 # Drop the unpacked CoinHSL source into the IPOPT submodule:
@@ -53,9 +53,8 @@ Without this step, `colcon build --packages-select nmpc_controller` will fail at
 ### VS Code (devcontainer)
 
 ```bash
-git clone --recurse-submodules https://github.com/robomechanics/quad-sdk.git
+git clone -b devel_ros2 --recurse-submodules https://github.com/robomechanics/quad-sdk.git
 cd quad-sdk
-git checkout devel_ros2
 
 # Add the HSL source as above
 cp -r /path/to/coinhsl ./external/ipopt/coinhsl
@@ -108,7 +107,7 @@ source /opt/ros/jazzy/setup.bash
 
 # 2. Clone with submodules
 mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
-git clone --recurse-submodules https://github.com/robomechanics/quad-sdk.git
+git clone -b devel_ros2 --recurse-submodules https://github.com/robomechanics/quad-sdk.git
 
 # 3. Add CoinHSL — see "HSL solver setup" above
 cp -r /path/to/coinhsl quad-sdk/external/ipopt/coinhsl
@@ -130,7 +129,7 @@ The `setup.sh` script installs:
 - everything in `package.xml` via `rosdep`
 
 !!! note "Submodules matter"
-    Always clone with `--recurse-submodules`. Several third-party libs (e.g. IPOPT) live as submodules under `external/`. If you forgot, run `git submodule update --init --recursive` from the repo root.
+    Always clone with `-b devel_ros2 --recurse-submodules`. The default branch (`main`) has no submodules, so cloning it and then running `git checkout devel_ros2` leaves the folders under `external/` empty and the build fails (e.g. missing RBDL or Unitree SDK2 headers). If that happened, run `git submodule update --init --recursive` from the repo root.
 
 ## Building on robot hardware (Unitree)
 
