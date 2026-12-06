@@ -34,6 +34,39 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN printf "server 192.168.8.103 iburst\nmakestep 0.1 3\nrtcsync\n" > /etc/chrony/chrony.conf
 
+# Livox Mid-360 support (launch/perception.py), mirroring the Livox block in
+# Dockerfile.x86. No apt cmake here: this base image already ships cmake in
+# /opt/venv, and an apt cmake would shadow the toolchain the ONNX Runtime in
+# this image was built against.
+RUN git clone https://github.com/Livox-SDK/Livox-SDK2.git /root/Livox-SDK2 && \
+    cmake -S /root/Livox-SDK2 -B /root/Livox-SDK2/build \
+          -DCMAKE_POLICY_VERSION_MINIMUM=3.5 && \
+    cmake --build /root/Livox-SDK2/build -j2 && \
+    cmake --install /root/Livox-SDK2/build
+# The matching ROS 2 driver lives in external/livox_ros_driver2 and is prepared
+# by external/setup_deps.sh -- it cannot be cloned here, as the bind mount over
+# src/quad-sdk would hide anything this image writes there.
+
+# elevation_mapping_cupy (launch/perception.py). Its Python dependencies go
+# into their own directory, which perception.py puts on PYTHONPATH for the
+# mapper process only. They are NOT installed into /opt/venv or the system
+# site-packages, so the ONNX Runtime / learned-policy stack is unaffected.
+# NumPy, SciPy and OpenCV come from the system python (NumPy 1.26), which the
+# mapper runs under. Keep the pip list in sync with
+# scripts/install_perception_deps.sh.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ros-jazzy-grid-map \
+        ros-jazzy-cv-bridge \
+        ros-jazzy-tf-transformations \
+        python3-transforms3d \
+        python3-scipy \
+        python3-opencv \
+    && rm -rf /var/lib/apt/lists/*
+RUN python3 -m pip install --no-deps --target /opt/emc_pydeps \
+        --index-url https://pypi.org/simple \
+        cupy-cuda12x fastrlock shapely ruamel.yaml ruamel.yaml.clib \
+        simple-parsing docstring-parser typing-extensions
+
 RUN rosdep init || true && rosdep update
 
 RUN echo "source /opt/ros/jazzy/setup.bash" >> /etc/bash.bashrc

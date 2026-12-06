@@ -182,6 +182,7 @@ nav:
       - Batch Iteration Testing: tutorials/iteration-testing.md
       - Adding a New Robot: tutorials/adding-a-robot.md
       - Custom Terrain Maps: tutorials/custom-terrain.md
+      - Onboard Terrain Perception: tutorials/perception.md
       - Writing Your Own Controller: tutorials/writing-controller.md
       - Specialized Controllers: tutorials/specialized-controllers.md
   - Platforms: platforms.md

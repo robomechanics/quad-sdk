@@ -93,6 +93,12 @@ add_executable(grid_map_filters_demo
   src/filters_demo_node.cpp
 )
 
+# Glue between an external elevation mapper and the terrain filter chain
+# (launch/perception.py).
+add_executable(terrain_map_bridge_node
+  src/terrain_map_bridge_node.cpp
+)
+
 target_include_directories(rviz_interface_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
@@ -238,6 +244,14 @@ ament_target_dependencies(grid_map_filters_demo
   filters
 )
 
+ament_target_dependencies(terrain_map_bridge_node
+  rclcpp
+  geometry_msgs
+  grid_map_msgs
+  quad_msgs
+  tf2_ros
+)
+
 install(TARGETS
   grid_map_filters_demo
   DESTINATION lib/${PROJECT_NAME}
@@ -287,7 +301,14 @@ install(TARGETS
   mjcf_to_grid_map_node
   rviz_interface_node
   remote_heartbeat_node
+  terrain_map_bridge_node
   # trajectory_publisher_node
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+# Python entry points
+install(PROGRAMS
+  scripts/elevation_mapping_cupy_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

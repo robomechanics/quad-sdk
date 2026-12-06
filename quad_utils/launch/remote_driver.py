@@ -28,6 +28,11 @@ def launch_remote_heartbeat(context, *args, **kwargs):
 
 
 def launch_robot_mapping(context, *args, **kwargs):
+    # 'mesh' builds the terrain map from the world's mesh file. 'perception'
+    # starts only the filter chain and visualization here; the raw height map
+    # then comes from launch/perception.py running on the robot, which
+    # publishes it on /mapping/terrain_map_raw.
+    terrain_source = LaunchConfiguration('terrain_source').perform(context)
     mapping_launch_path = PathJoinSubstitution([
         FindPackageShare('quad_utils'),
         'launch',
@@ -39,7 +44,8 @@ def launch_robot_mapping(context, *args, **kwargs):
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(mapping_launch_path),
                 launch_arguments={
-                    'input_type': 'mesh',
+                    # mapping.py only starts mesh_to_grid_map_node for 'mesh'.
+                    'input_type': terrain_source,
                     'world': LaunchConfiguration('world'),
                     'use_sim_time': LaunchConfiguration('use_sim_time')
                 }.items()
@@ -125,6 +131,9 @@ def generate_launch_description():
         DeclareLaunchArgument('world', default_value = 'flat.sdf', description='SDF world file name to load into simulation'),
         DeclareLaunchArgument('namespace', default_value = 'robot_1', description='Robot namespace'),
         DeclareLaunchArgument('robot_type', default_value = 'go2', description='Robot type'),
+        DeclareLaunchArgument('terrain_source', default_value = 'mesh', choices=['mesh', 'perception'],
+            description='Where the terrain map comes from: the static mesh of the world, '
+                        'or the onboard elevation map (launch/perception.py on the robot)'),
     ]
 
     return LaunchDescription(declared_args + [

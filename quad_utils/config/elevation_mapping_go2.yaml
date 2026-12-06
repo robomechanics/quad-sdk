@@ -1,0 +1,44 @@
+# Go2 overrides for elevation_mapping_cupy, loaded on top of the package's own
+# config/core/core_param.yaml by launch/perception.py.
+#
+# perception.py overrides map_frame, base_frame and subscribers.lidar.topic_name
+# from its launch arguments, so the values here are only the defaults.
+/**:
+  ros__parameters:
+    # Map geometry. An upright Mid-360 looks only ~7 deg below horizontal, so
+    # from the Go2's back the first ground returns are ~3 m out; the map has to
+    # be large enough to contain them.
+    resolution: 0.05
+    map_length: 10.0
+
+    # Frames. terrain_map_bridge_node broadcasts map -> body from the state
+    # estimate; perception.py adds the static body -> livox_frame.
+    map_frame: 'map'
+    base_frame: 'body'
+    corrected_map_frame: 'map'
+    initialize_frame_id: ['body']
+    initialize_tf_offset: [0.0]
+    use_initializer_at_start: false
+
+    # The body pose comes from mocap, which does not drift. Drift compensation
+    # would shift the whole map in z to match new scans, which is unwanted here.
+    enable_drift_compensation: false
+    enable_drift_corrected_TF_publishing: false
+
+    # Sensor gating.
+    min_valid_distance: 0.35        # drop returns from the robot's own body
+    max_height_range: 0.5           # drop points this far above the sensor (ceiling, people)
+    max_ray_length: 10.0
+
+    subscribers:
+      lidar:
+        topic_name: '/robot_1/perception/livox/lidar'
+        data_type: pointcloud
+
+    # Only the fused height is sent on; quad-sdk's own grid_map filter chain
+    # (config/filter_chain.yaml) derives inpainting, normals and traversability.
+    publishers:
+      elevation_map_raw:
+        layers: ['elevation']
+        basic_layers: ['elevation']
+        fps: 5.0

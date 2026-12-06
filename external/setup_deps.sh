@@ -59,3 +59,33 @@ sudo apt install -y ros-jazzy-pinocchio
 cd ..
 rosdep install --from-paths external/mocap4ros2_optitrack external/mocap4r2_msgs external/mocap4r2 --ignore-src -r -y
 cd external
+
+# Setup for Livox Mid-360 ROS 2 driver (launch/perception.py)
+# Upstream ships the ROS1 and ROS2 manifests side by side and picks between them
+# in its own build.sh, so colcon cannot see the package until one is in place as
+# package.xml. Both cmake args are required: DISTRO_ROS gates the branch that
+# exports the generated custom-message include dirs. Writing them into a
+# colcon.pkg applies them to this package only, so a plain `colcon build` from
+# the workspace root needs no extra flags. Livox-SDK2 itself comes from the
+# devcontainer image, not from here.
+if [ -f livox_ros_driver2/package_ROS2.xml ]; then
+  sudo apt install -y libpcl-dev
+  cd livox_ros_driver2
+  cp -f package_ROS2.xml package.xml
+  cp -rf launch_ROS2 launch
+  cat > colcon.pkg <<EOF
+{
+  "cmake-args": ["-DROS_EDITION=ROS2", "-DDISTRO_ROS=${ROS_DISTRO:-jazzy}"]
+}
+EOF
+  cd ..
+fi
+
+# Setup for elevation_mapping_cupy (launch/perception.py)
+# Only elevation_map_msgs and elevation_mapping_cupy are built. The semantic
+# sensor package needs a CUDA build of PyTorch, which quad-sdk does not use;
+# upstream already ignores plane_segmentation. The mapper's Python dependencies
+# (CuPy etc.) are installed separately by scripts/install_perception_deps.sh.
+if [ -d elevation_mapping_cupy/sensor_processing ]; then
+  touch elevation_mapping_cupy/sensor_processing/COLCON_IGNORE
+fi
