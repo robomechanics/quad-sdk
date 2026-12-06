@@ -296,7 +296,7 @@ void RobotDriver::initLegController() {
     leg_controller_ = std::make_shared<UnderbrushInverseDynamicsController>(
         node_, robot_ns, quadKD2_);
     double retract_vel, tau_push, tau_contact_start, tau_contact_end,
-        min_switch, t_down, t_up;
+        min_switch, t_down, t_up, hip_retract_sign;
     quad_utils::loadROSParam(node_, "underbrush_swing.retract_vel",
                              retract_vel);
     quad_utils::loadROSParam(node_, "underbrush_swing.tau_push", tau_push);
@@ -307,11 +307,17 @@ void RobotDriver::initLegController() {
     quad_utils::loadROSParam(node_, "underbrush_swing.min_switch", min_switch);
     quad_utils::loadROSParam(node_, "underbrush_swing.t_down", t_down);
     quad_utils::loadROSParam(node_, "underbrush_swing.t_up", t_up);
+    // Sign of the hip retract direction: +1 for Spirit-convention URDFs (hip
+    // axis -y), -1 for URDFs whose hip axis is +y (Go2). Defaults to +1 so
+    // robots that do not set it keep the previous behavior.
+    quad_utils::loadROSParamDefault(node_, "underbrush_swing.hip_retract_sign",
+                                    hip_retract_sign, 1.0);
     UnderbrushInverseDynamicsController* c =
         dynamic_cast<UnderbrushInverseDynamicsController*>(
             leg_controller_.get());
     c->setUnderbrushParams(retract_vel, tau_push, tau_contact_start,
-                           tau_contact_end, min_switch, t_down, t_up);
+                           tau_contact_end, min_switch, t_down, t_up,
+                           hip_retract_sign);
   } else if (controller_id_ == "inertia_estimation") {
     leg_controller_ = std::make_shared<InertiaEstimationController>(
         node_, robot_ns, quadKD2_);

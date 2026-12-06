@@ -52,12 +52,16 @@
       cmd_vel_scale: 1.0
 
     underbrush_swing:
-      retract_vel: 15.0 # 15 # rad/s retraction speed at proximal link
-      tau_push: 2.0 # N m forward torque at distal link
-      tau_contact_start: 3.0 # N m contact initiation detection threshold (between original 2.0 and over-corrected 8.0; tune from echoed BFE values)
-      tau_contact_end: 3.0   # N m contact break detection threshold
-      min_switch: 0.1 # s minimum time between switching
-      t_down: 0.135 # s time before requiring leg extension
-      t_up: 0.04 # s time before allowing contact initiation detection
+      retract_vel: 18.0 # rad/s retraction speed at proximal link (magnitude)
+      tau_push: 12.0 # N m forward torque at distal link
+      tau_contact_start: 2.5 # N m contact initiation detection threshold
+      tau_contact_end: 1.3   # N m contact break detection threshold
+      min_switch: 0.07 # s minimum time between switching
+      t_down: 0.17 # s time before requiring leg extension
+      t_up: 0.1 # s time before allowing contact initiation detection
+      # Sign of the hip retract direction. +1 for Spirit-convention URDFs
+      # (hip axis -y), -1 for URDFs whose hip axis is +y (Go2). Applied
+      # as: vel_setpoint = -retract_vel * hip_retract_sign.
+      hip_retract_sign: -1.0  # Go2
     ## Note these quantities are tuned for a gait period of 0.54
     
