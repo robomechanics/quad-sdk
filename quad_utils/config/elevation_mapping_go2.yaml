@@ -5,14 +5,15 @@
 # from its launch arguments, so the values here are only the defaults.
 /**:
   ros__parameters:
-    # Map geometry. An upright Mid-360 looks only ~7 deg below horizontal, so
-    # from the Go2's back the first ground returns are ~3 m out; the map has to
-    # be large enough to contain them.
-    resolution: 0.05
-    map_length: 10.0
+    # Map geometry, sized for the Go2's built-in L1, which sits under the chin
+    # and sees the ground from just in front of the feet outwards. For an
+    # upright Mid-360 (first ground returns ~3 m out) use a larger map_length.
+    resolution: 0.04
+    map_length: 6.0
 
     # Frames. terrain_map_bridge_node broadcasts map -> body from the state
-    # estimate; perception.py adds the static body -> livox_frame.
+    # estimate; body -> radar (built-in L1) comes from robot_state_publisher,
+    # body -> livox_frame (Mid-360) from perception.py.
     map_frame: 'map'
     base_frame: 'body'
     corrected_map_frame: 'map'
@@ -26,13 +27,13 @@
     enable_drift_corrected_TF_publishing: false
 
     # Sensor gating.
-    min_valid_distance: 0.35        # drop returns from the robot's own body
+    min_valid_distance: 0.30        # drop returns from the robot's own body and front legs
     max_height_range: 0.5           # drop points this far above the sensor (ceiling, people)
     max_ray_length: 10.0
 
     subscribers:
       lidar:
-        topic_name: '/robot_1/perception/livox/lidar'
+        topic_name: '/robot_1/perception/utlidar/cloud'
         data_type: pointcloud
 
     # Only the fused height is sent on; quad-sdk's own grid_map filter chain

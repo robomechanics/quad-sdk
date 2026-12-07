@@ -17,7 +17,8 @@ set -euo pipefail
 
 WHEEL_DIR="${1:-}"
 TARGET="${EMC_PYDEPS_DIR:-/opt/emc_pydeps}"
-PACKAGES=(cupy-cuda12x fastrlock shapely ruamel.yaml ruamel.yaml.clib
+# CuPy 14 needs NumPy 2; the mapper runs on the system NumPy 1.26, so stay on 13.x.
+PACKAGES=("cupy-cuda12x<14" fastrlock shapely ruamel.yaml ruamel.yaml.clib
           simple-parsing docstring-parser typing-extensions)
 
 PIP_ARGS=(--no-deps --upgrade --target "$TARGET")

@@ -1,11 +1,21 @@
 """Onboard terrain perception: LiDAR -> elevation_mapping_cupy -> terrain_map_raw.
 
-Run this ON THE ROBOT (it needs the Jetson GPU and the LiDAR's Ethernet link).
+Run this ON THE ROBOT (it needs the Jetson GPU and the LiDAR's network link).
+Normally started through `robot_driver.py perception:=true`.
 
-    Mid-360 --livox_ros_driver2--> <ns>/perception/livox/lidar  (PointCloud2)
+Two LiDAR sources, selected with `lidar`:
+  unitree (default) - the Go2's built-in L1 under the chin. Its cloud lives on
+                      the Unitree DDS domain; quad_perception's bridge
+                      republishes it as <ns>/perception/utlidar/cloud, stamped
+                      with the URDF's `radar` frame (body -> radar comes from
+                      robot_state_publisher).
+  livox             - an add-on Livox Mid-360, driven by livox_ros_driver2 on
+                      <ns>/perception/livox/lidar, with a static body ->
+                      livox_frame transform published here.
+
+    LiDAR -------------------------------> <ns>/perception/... (PointCloud2)
                                         |
     state/estimate --terrain_map_bridge--> /tf  map -> body
-    static_transform_publisher --------> /tf  body -> livox_frame
                                         |
                         elevation_mapping_cupy (GPU)
                                         |  /elevation_mapping_node/elevation_map_raw  [elevation]
@@ -24,6 +34,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.conditions import IfCondition
+from launch.substitutions import PythonExpression
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -36,7 +47,9 @@ def launch_mapper(context, *args, **kwargs):
     pydeps_dir = LaunchConfiguration('pydeps_dir').perform(context)
     cloud_topic = LaunchConfiguration('cloud_topic').perform(context)
     if not cloud_topic:
-        cloud_topic = f'/{namespace}/perception/livox/lidar'
+        lidar = LaunchConfiguration('lidar').perform(context)
+        cloud_topic = (f'/{namespace}/perception/livox/lidar' if lidar == 'livox'
+                       else f'/{namespace}/perception/utlidar/cloud')
 
     # Resolved here rather than at import time so that this file still loads
     # (e.g. `ros2 launch --show-args`) when the mapper is not built yet.
@@ -86,12 +99,26 @@ def generate_launch_description():
             description='Robot body frame broadcast by terrain_map_bridge_node.'),
 
         # --- LiDAR ------------------------------------------------------------
-        DeclareLaunchArgument('lidar', default_value='true',
-            description='Start the Livox Mid-360 driver. Set false if a cloud is '
-                        'already being published (bag replay, another sensor).'),
+        DeclareLaunchArgument('lidar', default_value='unitree',
+            choices=['unitree', 'livox', 'none'],
+            description='LiDAR source: unitree (Go2 built-in L1), livox (add-on '
+                        'Mid-360), or none if a cloud is already being published '
+                        '(bag replay, another sensor; set cloud_topic).'),
         DeclareLaunchArgument('cloud_topic', default_value='',
-            description='PointCloud2 topic the mapper reads. Empty = the Livox '
-                        'driver started here (/<namespace>/perception/livox/lidar).'),
+            description='PointCloud2 topic the mapper reads. Empty = the topic '
+                        'of the source selected with `lidar`.'),
+
+        # --- Go2 built-in L1 ---------------------------------------------------
+        DeclareLaunchArgument('unitree_dds_topic', default_value='rt/utlidar/cloud',
+            description='Unitree DDS topic of the L1 cloud (raw, in the sensor frame).'),
+        DeclareLaunchArgument('unitree_frame_id', default_value='radar',
+            description='Frame stamped on the L1 cloud. `radar` is the L1 link in '
+                        'the Go2 URDF, so robot_state_publisher provides body -> radar.'),
+        DeclareLaunchArgument('network_interface', default_value='',
+            description='Interface on the Unitree internal network. Empty = the '
+                        'ROBOT_MCU_IFACE env var set by init_robot.sh.'),
+
+        # --- Livox Mid-360 -----------------------------------------------------
         DeclareLaunchArgument('livox_config',
             default_value=PathJoinSubstitution(
                 [quad_utils_share, 'config', 'mid360_config.json']),
@@ -101,7 +128,7 @@ def generate_launch_description():
         DeclareLaunchArgument('livox_publish_freq', default_value='10.0',
             description='Cloud rate in Hz (5.0, 10.0, 20.0, 50.0).'),
 
-        # --- LiDAR mounting: body -> livox_frame -------------------------------
+        # --- Mid-360 mounting: body -> livox_frame (lidar:=livox only) ---------
         # Defaults are the standard Go2 EDU bracket (LiDAR upright, facing
         # forward, centred). Measure your own mount: an error here lands
         # directly in the terrain heights the footstep planner reads.
@@ -159,7 +186,25 @@ def generate_launch_description():
             'lvx_file_path': '',
             'use_sim_time': use_sim_time,
         }],
-        condition=IfCondition(LaunchConfiguration('lidar')),
+        condition=IfCondition(PythonExpression(
+            ["'", LaunchConfiguration('lidar'), "' == 'livox'"])),
+    )
+
+    unitree_bridge = Node(
+        package='quad_perception',
+        executable='unitree_pointcloud_bridge_node',
+        name='unitree_pointcloud_bridge',
+        namespace=[LaunchConfiguration('namespace'), '/perception'],
+        output='screen',
+        parameters=[{
+            'network_interface': LaunchConfiguration('network_interface'),
+            'input_dds_topic': LaunchConfiguration('unitree_dds_topic'),
+            'output_topic': 'utlidar/cloud',
+            'frame_id': LaunchConfiguration('unitree_frame_id'),
+            'use_sim_time': use_sim_time,
+        }],
+        condition=IfCondition(PythonExpression(
+            ["'", LaunchConfiguration('lidar'), "' == 'unitree'"])),
     )
 
     lidar_tf = Node(
@@ -176,7 +221,9 @@ def generate_launch_description():
             '--frame-id', LaunchConfiguration('body_frame'),
             '--child-frame-id', LaunchConfiguration('livox_frame_id'),
         ],
-        condition=IfCondition(LaunchConfiguration('publish_lidar_tf')),
+        condition=IfCondition(PythonExpression(
+            ["'", LaunchConfiguration('lidar'), "' == 'livox' and '",
+             LaunchConfiguration('publish_lidar_tf'), "' == 'true'"])),
     )
 
     terrain_map_bridge = Node(
@@ -205,6 +252,7 @@ def generate_launch_description():
 
     return LaunchDescription(declared_args + [
         livox_driver,
+        unitree_bridge,
         lidar_tf,
         terrain_map_bridge,
         OpaqueFunction(function=launch_mapper),

@@ -22,6 +22,12 @@
         <Discovery>
             <Peers>
                 <Peer address="192.168.8.103"/>
+                <!-- The robot itself. With multicast off, processes on this
+                     machine only discover each other if the robot is listed
+                     as its own peer. Needed as soon as two robot-side nodes
+                     talk to each other (perception: lidar bridge -> mapper
+                     -> terrain_map_bridge). -->
+                <Peer address="${ROBOT_ROS_IP}"/>
             </Peers>
             <ParticipantIndex>auto</ParticipantIndex>
         </Discovery>

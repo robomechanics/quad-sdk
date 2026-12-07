@@ -63,10 +63,13 @@ New packages built: `elevation_map_msgs`, `elevation_mapping_cupy`, `ros2_numpy`
 
 ## Run
 
-On the robot, next to the usual robot driver launch:
+Same procedure as a normal hardware run, with one extra flag on each side.
+
+On the robot:
 
 ```bash
-ros2 launch quad_utils perception.py namespace:=robot_1
+ros2 launch quad_utils robot_driver.py \
+    use_sim_time:=false is_hardware:=true mocap:=true perception:=true
 ```
 
 On the remote machine:
@@ -74,6 +77,10 @@ On the remote machine:
 ```bash
 ros2 launch quad_utils remote_driver.py terrain_source:=perception
 ```
+
+Then stand and run `quad_plan.py` as usual. `perception:=true` includes
+`launch/perception.py`, which can also be launched on its own to pass any of
+its arguments.
 
 Useful `perception.py` arguments:
 

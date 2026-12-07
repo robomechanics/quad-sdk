@@ -64,7 +64,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN python3 -m pip install --no-deps --target /opt/emc_pydeps \
         --index-url https://pypi.org/simple \
-        cupy-cuda12x fastrlock shapely ruamel.yaml ruamel.yaml.clib \
+        "cupy-cuda12x<14" fastrlock shapely ruamel.yaml ruamel.yaml.clib \
         simple-parsing docstring-parser typing-extensions
 
 RUN rosdep init || true && rosdep update

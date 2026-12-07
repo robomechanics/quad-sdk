@@ -61,6 +61,10 @@ def generate_launch_description():
     namespace = DeclareLaunchArgument('namespace', default_value='robot_1')
     robot_description = DeclareLaunchArgument('robot_description', default_value='')
     use_sim_time = DeclareLaunchArgument('use_sim_time', default_value = 'false')
+    perception = DeclareLaunchArgument('perception', default_value='false',
+        description='Also start the onboard terrain perception stack (launch/perception.py: '
+                    'Mid-360 driver + elevation_mapping_cupy). Pair with '
+                    'remote_driver.py terrain_source:=perception on the remote.')
 
 
     # Paths to included launch files
@@ -68,6 +72,9 @@ def generate_launch_description():
     robot_driver_pkg = FindPackageShare('robot_driver')
     logging_launch_path = PythonLaunchDescriptionSource(
         [quad_utils_pkg, '/launch/logging.py']
+    )
+    perception_launch_path = PythonLaunchDescriptionSource(
+        [quad_utils_pkg, '/launch/perception.py']
     )
     robot_driver_param_file = PathJoinSubstitution([robot_driver_pkg, 'config', 'robot_driver.yaml'])
     robot_driver_topics_file = PathJoinSubstitution([robot_driver_pkg, 'config', 'robot_driver_topics.yaml'])
@@ -147,12 +154,25 @@ def generate_launch_description():
         namespace,
         robot_description,
         use_sim_time,
+        perception,
 
         # Parse URDF from robot_type
         OpaqueFunction(function=load_robot_params),
 
         hardware_group,
         sim_group,
+
+        # Optional: onboard terrain perception. perception.py pushes the robot
+        # namespace itself where it needs it, so it is included un-namespaced.
+        GroupAction([
+            IncludeLaunchDescription(
+                perception_launch_path,
+                launch_arguments={
+                    'namespace': LaunchConfiguration('namespace'),
+                    'use_sim_time': LaunchConfiguration('use_sim_time'),
+                }.items()
+            )
+        ], condition=IfCondition(LaunchConfiguration('perception'))),
 
         # Optional: logging
         GroupAction([
