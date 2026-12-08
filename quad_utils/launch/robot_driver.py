@@ -50,7 +50,7 @@ def generate_launch_description():
     robot_type = DeclareLaunchArgument('robot_type', default_value='go2')
     mocap = DeclareLaunchArgument('mocap', default_value='true')
     logging = DeclareLaunchArgument('logging', default_value='false')
-    controller = DeclareLaunchArgument('controller', default_value='learned')
+    controller = DeclareLaunchArgument('controller', default_value='conga_driver')
     model_path = DeclareLaunchArgument('model_path', default_value='',
                                        description='ONNX policy path; empty keeps robot_driver.model_path from YAML')
     provider = DeclareLaunchArgument('provider', default_value = "tensorrt")
@@ -101,6 +101,7 @@ def generate_launch_description():
                 *([extra_file] if extra_file else []),
                 {
                     'controller': LaunchConfiguration('controller'),
+                    'cpg.sim_unlatched_timing': ParameterValue(LaunchConfiguration('sim_unlatched_timing'), value_type=bool),
                     'cpg.hardware_enabled': ParameterValue(LaunchConfiguration('conga_hardware_enabled'), value_type=bool),
                     'is_hardware': LaunchConfiguration('is_hardware'),
                     'mocap': LaunchConfiguration('mocap'),
@@ -136,7 +137,23 @@ def generate_launch_description():
         OpaqueFunction(function=_make_robot_driver_node),
     ], condition=UnlessCondition(LaunchConfiguration('is_hardware')))
 
+    def launch_selected_driver(context):
+        # The public hardware entry point owns the Conga worker as well as the
+        # driver. conga_driver.py includes us with the enable flag already set.
+        value = lambda name: LaunchConfiguration(name).perform(context)
+        if (value('is_hardware').lower() == 'true'
+                and value('controller') in ('cpg', 'conga_driver')
+                and value('conga_hardware_enabled').lower() != 'true'):
+            return [IncludeLaunchDescription(
+                PythonLaunchDescriptionSource([quad_utils_pkg, '/launch/conga_driver.py']),
+                launch_arguments={
+                    'activate_hardware': 'true',
+                    'namespace': value('namespace'),
+                }.items())]
+        return [OpaqueFunction(function=load_robot_params), hardware_group, sim_group]
+
     return LaunchDescription([
+        DeclareLaunchArgument('sim_unlatched_timing', default_value='false'),
         DeclareLaunchArgument('conga_hardware_enabled',default_value='false'),
         DeclareLaunchArgument('extra_params',default_value='',description='Optional final parameter YAML override'),
         robot_type,
@@ -151,11 +168,7 @@ def generate_launch_description():
         robot_description,
         use_sim_time,
 
-        # Parse URDF from robot_type
-        OpaqueFunction(function=load_robot_params),
-
-        hardware_group,
-        sim_group,
+        OpaqueFunction(function=launch_selected_driver),
 
         # Optional: logging
         GroupAction([

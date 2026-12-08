@@ -16,11 +16,6 @@ chronyc tracking || true
 chronyc sources || true
 
 
-echo "Sourcing quad_utils/scripts/init_robot.sh to source env and setup IPs"
-source ~/ros2_ws/src/quad-sdk/quad_utils/scripts/init_robot.sh
-
-echo "Launch robot_driver.py with inverse dynamics controller? (y/n)"
-read input
-if [[ $input == "Y" || $input == "y" ]]; then
-	ros2 launch quad_utils robot_driver.py mocap:=true is_hardware:=true
-fi
+# Resolve from the sourced script, independent of the account/workspace path.
+quad_env_scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$quad_env_scripts/init_robot.sh"

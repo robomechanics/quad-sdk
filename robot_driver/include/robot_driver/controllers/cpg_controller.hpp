@@ -16,6 +16,9 @@ class CpgController : public LegController {
     quad_utils::loadROSParamDefault(node_,"cpg.hardware_enabled",enabled,false);
     if (hardware_ && !enabled)
       throw std::runtime_error("Conga hardware requires explicit enable");
+    quad_utils::loadROSParamDefault(node_, "cpg.sim_unlatched_timing", sim_unlatched_timing_, false);
+    if (hardware_ && sim_unlatched_timing_)
+      throw std::runtime_error("Timing-latch experiment is simulation-only");
     fault_pub_=node_->create_publisher<std_msgs::msg::String>("cpg/fault",1);
     fault_sub_=node_->create_subscription<std_msgs::msg::String>("cpg/fault",1,
         [this](std_msgs::msg::String::SharedPtr msg){ fail(msg->data.c_str()); });
@@ -25,7 +28,7 @@ class CpgController : public LegController {
           if (msg->leg_commands.size()!=4) {fail("invalid leg count");return;}
           const double stamp=rclcpp::Time(msg->header.stamp).seconds();
           const double age=node_->now().seconds()-stamp;
-          if (age<-.01 || age>.06 || (received_&&stamp<=last_stamp_)) {
+          if (!sim_unlatched_timing_ && (age<-.01 || age>.06 || (received_&&stamp<=last_stamp_))) {
             fail("stale, duplicate or regressing target timestamp");return;
           }
           for (const auto& leg:msg->leg_commands) {
@@ -42,7 +45,7 @@ class CpgController : public LegController {
   }
   bool computeLegCommandArray(const quad_msgs::msg::RobotState& state,
       quad_msgs::msg::LegCommandArray& output, quad_msgs::msg::GRFArray&) override {
-    if (received_ && (node_->now().seconds()-last_stamp_>.06 ||
+    if (!sim_unlatched_timing_ && received_ && (node_->now().seconds()-last_stamp_>.06 ||
         (hardware_&&std::chrono::duration<double>(std::chrono::steady_clock::now()-last_wall_).count()>.06)))
       fail("target stream stopped");
     if (fault_) {
@@ -78,6 +81,7 @@ class CpgController : public LegController {
     std_msgs::msg::String msg;msg.data=reason;fault_pub_->publish(msg);
     RCLCPP_ERROR(node_->get_logger(),"CPG fault latched: %s; damping only; restart required",reason);
   }
+  bool sim_unlatched_timing_=false;
   bool hardware_=true,received_=false,fault_=false;
   double last_stamp_=0.;
   std::chrono::steady_clock::time_point last_wall_;

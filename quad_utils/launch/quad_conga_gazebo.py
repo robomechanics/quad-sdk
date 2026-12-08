@@ -25,14 +25,23 @@ def start(context):
                               'cpg_disable_damping':LaunchConfiguration('cpg_disable_damping'),
                               'cpg_model_dump':LaunchConfiguration('cpg_model_dump'),
                               'cpg_actuator_profile':LaunchConfiguration('cpg_actuator_profile'),
+                              'sim_unlatched_timing':LaunchConfiguration('sim_unlatched_timing'),
                               'gui':LaunchConfiguration('gui'), 'rviz':LaunchConfiguration('rviz'), 'use_sim_time':'true'}.items()),
         ExecuteProcess(cmd=['/usr/bin/python3','-u',script,'--conga-root',str(root),
                             '--selection',selection,'--policy-python',LaunchConfiguration('policy_python'),
-                            '--trace',LaunchConfiguration('trace'),'--ros-args','-p','use_sim_time:=true'],output='screen')]
+                            '--trace',LaunchConfiguration('trace'),
+                            '--sim-unlatched-timing',LaunchConfiguration('sim_unlatched_timing'),
+                            '--sim-sensor-delay',LaunchConfiguration('sim_sensor_delay'),
+                            '--sim-command-gap',LaunchConfiguration('sim_command_gap'),
+                            '--sim-worker-delay',LaunchConfiguration('sim_worker_delay'),'--ros-args','-p','use_sim_time:=true'],output='screen')]
 
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('sim_unlatched_timing',default_value='false'),
+        DeclareLaunchArgument('sim_worker_delay',default_value='0'),
+        DeclareLaunchArgument('sim_sensor_delay',default_value='0'),
+        DeclareLaunchArgument('sim_command_gap',default_value='0'),
         DeclareLaunchArgument('conga_root',default_value=str(Path(get_package_share_directory('robot_driver'))/'conga'),description='Packaged frozen runtime root'),
         DeclareLaunchArgument('policy_python',default_value=os.environ.get('CONGA_POLICY_PYTHON', '/opt/conga-venv/bin/python' if Path('/opt/conga-venv/bin/python').exists() else str(Path.home()/'venvs/go2-cpg/bin/python'))),
         DeclareLaunchArgument('cpg_disable_springs',default_value='false',description='Diagnostic: zero passive joint springs'),

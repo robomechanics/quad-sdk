@@ -97,7 +97,7 @@ joint limits only; Gazebo uses Quad-SDK's existing Go2 meshes.
 Clone the branch that contains this guide and `robot_driver/conga/assets/policy.onnx`. Initialize recursive submodules before building. If you received a Git bundle, follow the transfer commands supplied with it and then start at the Docker build command.
 
 ```bash
-git clone --recurse-submodules --branch nick-conga-transfer '<your-quad-sdk-repo-url>'
+git clone --recurse-submodules --branch nick_conga '<your-quad-sdk-repo-url>'
 cd quad-sdk
 docker build -f .devcontainer/Dockerfile.conga -t quad-sdk:conga .
 docker run --rm --init --name conga-sim --network host --ipc host \
@@ -206,3 +206,113 @@ Replay the reference check with:
 ```
 
 The replay uses the bundled first 600 frozen frames and verifies the bundle manifest.
+
+## Simulation-only timing experiment
+
+`quad_conga_gazebo.py` accepts `sim_unlatched_timing:=true` to bypass sensor-age,
+control-period, and target timestamp/stream timing latches in simulation. Target
+range/gain checks and runtime state checks remain active. Hardware rejects the
+experimental switch. This is an ablation, not a bounded hardware recovery design:
+the simulated sink can hold the last valid target indefinitely if delivery stops.
+
+`sim_sensor_delay:=0.1` buffers sensor snapshots for 100 ms before policy input;
+original sensor timestamps are recorded. `sim_command_gap:=0.12` suppresses target
+publication for 120 ms every two seconds, starting ten seconds after READY. The
+policy continues to run during each outgoing command blackout; the sink holds the
+last delivered target. A 120 ms blackout at 50 Hz can yield a 140 ms interval
+between delivered commands. Neither test models an MCU or network transport.
+
+Repeat using the host overlay, localhost discovery, and a separate ROS domain:
+
+```bash
+source install/conga-host/setup.bash
+export ROS_DOMAIN_ID=88 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+export GZ_PARTITION=conga_delay_test
+unset CYCLONEDDS_URI
+python3 scripts/verify_conga_sim.py --output /tmp/conga-delay-new-sensor --seconds 50 \
+  --launch-arg sim_unlatched_timing:=true --launch-arg sim_sensor_delay:=0.1
+python3 scripts/verify_conga_sim.py --output /tmp/conga-delay-new-command --seconds 50 \
+  --launch-arg sim_unlatched_timing:=true --launch-arg sim_command_gap:=0.12
+```
+
+Omit both launch arguments for the unchanged baseline. Each output directory must
+be new. Results include measured sensor age, delivered-target intervals, dropped
+target count, faults, minimum ready body height, and displacement. The existing
+integration pass gate checks completion, fault absence, frame count, and body
+height above 0.20 m; it does not qualify individual kick/contact timing.
+
+Results recorded December 6, 2026 (frozen packaged policy, host Gazebo, 50 s per
+trial; no hardware or retraining):
+
+| Trial | Result | Minimum recorded ready height | Forward displacement |
+| --- | --- | --- | --- |
+| Baseline, timing latches enabled | Passed | 0.288 m | 1.592 m |
+| Continuous 100 ms sensor delay, timing latches bypassed | Excessive-body-tilt fault about 9.8 s into control | 0.266 m before fault | 0.002 m before fault |
+| 120 ms command blackout every 2 s, timing latches bypassed | Passed; 120 dropped targets across 20 blackouts | 0.288 m | 1.590 m |
+
+Measured maximum sensor age was 102 ms in the delayed-sensor trial. Measured
+maximum delivered-target interval was 140 ms in the blackout trial. The sensor
+trial faulted before the forward command began; its displacement is not comparable
+to the completed trials. A timing bypass does not resolve sustained delayed
+feedback. The command-gap result supports further work on bounded hold-and-resume,
+not disabling all hardware fault latches. Ten controller unit tests passed,
+including hold/resume, retained invalid-command checks, and hardware rejection.
+Machine-readable results: [conga_timing_results_20261206.json](conga_timing_results_20261206.json).
+Raw logs/traces were recorded under `/tmp/conga-delay-{baseline,sensor100,command120}`.
+
+Triple-limit follow-up, December 7, 2026, using the same installed experiment,
+frozen policy, and 50 s motion sequence:
+
+| Trial | Result | Minimum recorded ready height | Forward displacement |
+| --- | --- | --- | --- |
+| Requested 150 ms sensor delay | Excessive-body-tilt fault about 5.0 s after first policy output | 0.278 m before fault | -0.116 m before fault |
+| 180 ms command blackout every 2 s | Passed; 180 dropped targets across 20 blackouts | 0.287 m | 1.536 m |
+
+The 50 Hz snapshot buffer rounds the requested 150 ms delay up to 160 ms;
+maximum measured sensor age was 162 ms including source age. This trial therefore
+tests slightly more than triple the 50 ms freshness limit. The command trial
+reached a measured 200 ms interval between delivered targets, including the normal
+20 ms period. Forward displacement was about 3.5% below the prior 1.592 m baseline.
+The sensor trial faulted before forward input began. These are individual
+simulation trials, not hardware qualification or proof of gait/contact accuracy.
+Hardware defaults and policy weights remain unchanged; all test processes stopped.
+Results: [conga_timing_results_20261207.json](conga_timing_results_20261207.json).
+Raw logs/traces: `/tmp/conga-delay-{sensor150,command180}-20261207`.
+
+
+## Delayed worker responses (December 8, 2026)
+
+`sim_worker_delay` injects a minimum **wall-clock** response time inside the
+policy worker, including its computation. This differs from dropping target
+packets: every call runs the policy, then waits before returning its response.
+The bridge keeps one request in flight and blocks, with a 100 ms experimental
+response deadline. The controller retains its prior target during the wait.
+Hardware rejects this option; its normal 20 ms deadline remains unchanged.
+
+Tests used `sim_unlatched_timing:=true`, no sensor delay or command blackouts,
+and a 0.1 m/s forward command after startup settling. Simulation runs at roughly
+real time; reported policy rates use measured simulation timestamps. The frozen
+runtime's logical timestep remains 20 ms, so slower response rates also slow its
+gait phase. This is not an asynchronous 50 Hz implementation or a hardware fix.
+
+| Minimum response time | Median measured | Effective policy rate | Balance outcome |
+| --- | --- | --- | --- |
+| 25 ms | 25.27 ms | 38.55 Hz | Completed 50 s trial without faults; minimum height 0.281 m |
+| 35 ms | 35.28 ms | 27.80 Hz | Completed without faults; minimum height 0.270 m |
+| 50 ms | 50.31 ms | 19.60 Hz before fault | Excessive-body-tilt fault about 18.3 s after first target |
+
+The original integration `passed` gate also requires over 35 frames per simulated
+second; the 35 ms trial fails that cadence requirement despite maintaining
+balance. `balance_completed` reports this distinction separately. The sweep
+stopped at the first balance failure (50 ms). These single trials test sustained
+slow responses; they do not establish the effect of rare latency spikes.
+
+Example (new output directory required):
+```bash
+python3 scripts/verify_conga_sim.py --output /tmp/conga-worker-delay-new \
+  --seconds 50 --forward-speed .1 \
+  --launch-arg sim_unlatched_timing:=true --launch-arg sim_worker_delay:=0.025
+```
+Use the localhost ROS domain and simulation partition setup above. Results:
+[conga_worker_timing_results_20261208.json](conga_worker_timing_results_20261208.json).
+Raw traces/logs: `/tmp/conga-worker{25,35,50}-20261208`.

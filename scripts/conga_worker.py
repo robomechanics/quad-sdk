@@ -7,13 +7,17 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import time
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--conga-root', required=True)
     parser.add_argument('--selection',type=Path,required=True)
+    parser.add_argument('--sim-min-response-seconds',type=float,default=0.)
     args=parser.parse_args()
+    if not 0 <= args.sim_min_response_seconds <= .1:
+        parser.error('Simulation response delay must be between 0 and 100 ms')
     sys.path.insert(0, str(Path(args.conga_root).resolve()))
     import numpy as np
     import torch
@@ -31,6 +35,7 @@ def main():
     print(json.dumps({'ready':True,'dt':runtime.dt}),flush=True)
     for line in sys.stdin:
         try:
+            request_start=time.monotonic()
             if len(line)>65536:raise ValueError('Oversized sensor request')
             packet=json.loads(line)
             if packet.get('request_stand',False):runtime.request_stand()
@@ -53,6 +58,8 @@ def main():
                     reply['kick_target_time']=c.dance.target_time.item()
                     reply['kick_success']=c.kick_success.item()
                     reply['kick_failure']=c.kick_failure.item()
+            remaining=args.sim_min_response_seconds-(time.monotonic()-request_start)
+            if remaining>0:time.sleep(remaining)
             print(json.dumps(reply),flush=True)
         except Exception as error:
             print(json.dumps({'fault':str(error)}),flush=True)

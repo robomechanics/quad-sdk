@@ -1,0 +1,51 @@
+{
+  "sensor150": {
+    "completed": true,
+    "sim_time": 54.001,
+    "frames": 250,
+    "faults": [
+      {
+        "time": 10.16,
+        "fault": "Excessive body tilt"
+      }
+    ],
+    "wall_seconds": 59.41965393300052,
+    "packaged_root": true,
+    "min_ready_height": 0.27795572214972963,
+    "passed": false,
+    "launch_args": [
+      "sim_unlatched_timing:=true",
+      "sim_sensor_delay:=0.15"
+    ],
+    "max_sensor_age": 0.1620000000000008,
+    "dropped_commands": 0,
+    "max_target_interval": 0.02000000000000135,
+    "ready_displacement": [
+      -0.11581770414197728,
+      -0.2893172272237708,
+      -0.1316010156399035
+    ]
+  },
+  "command180": {
+    "completed": true,
+    "sim_time": 54.001,
+    "frames": 2449,
+    "faults": [],
+    "wall_seconds": 59.149460683984216,
+    "packaged_root": true,
+    "min_ready_height": 0.2866803433377955,
+    "passed": true,
+    "launch_args": [
+      "sim_unlatched_timing:=true",
+      "sim_command_gap:=0.18"
+    ],
+    "max_sensor_age": 0.0020000000000095497,
+    "dropped_commands": 180,
+    "max_target_interval": 0.20000000000000284,
+    "ready_displacement": [
+      1.535993131737621,
+      0.0795760639338113,
+      -0.14488481110616602
+    ]
+  }
+}

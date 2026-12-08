@@ -1,5 +1,53 @@
 # Go2 Conga hardware runbook
 
+## Standard workspace workflow
+
+After rebuilding/installing this checkout, the default `robot_driver.py` starts
+standalone Conga (including its policy worker and hardware preflight). It starts
+in SAFETY; mode 1 ramps to standing and begins Conga. No `quad_plan.py` is needed.
+The environment scripts only configure the shell; they no longer prompt to launch
+another driver. They prefer this checkout's `install/conga-host` (or
+`install/conga-container` in a development container), then `install/conga`, then
+the surrounding workspace's `install`. Set `QUAD_SDK_SETUP` to explicitly choose
+another installation. An invalid explicit path fails rather than silently loading
+another build.
+
+No RL Lab or sibling repository is required. The actor, metadata, URDF, and Python
+control modules are bundled in `robot_driver/conga` and installed with the driver.
+Install the Python dependencies with `.devcontainer/conga/install.sh` and initialize
+the pinned submodules as described in the [build guide](cpg_gazebo.md#build).
+Those submodules live inside this checkout; normal ROS/system dependencies are
+still required. A fresh clone can use `git clone --recurse-submodules --branch
+nick_conga https://github.com/robomechanics/quad-sdk.git`.
+
+Robot terminal:
+```bash
+cd ros2_ws
+source src/quad-sdk/quad_utils/scripts/launch_robot_env.sh
+ros2 launch quad_utils robot_driver.py
+```
+
+Remote visualization terminal:
+```bash
+cd ros2_ws
+source src/quad-sdk/quad_utils/scripts/launch_remote_env.sh
+ros2 launch quad_utils remote_driver.py
+```
+
+Remote command terminal:
+```bash
+cd ros2_ws
+source src/quad-sdk/quad_utils/scripts/launch_remote_env.sh
+ros2 topic pub --once /robot_1/control/mode std_msgs/msg/UInt8 '{data: 1}'
+ros2 topic pub -r 20 /robot_1/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.05}, angular: {z: 0.0}}'
+```
+
+Stopping the Twist publisher removes travel after 250 ms; Conga continues.
+Mode 2 is not a walking command. Use `cpg/stand` below to finish the movement and
+hold standing. Packet-loss fault handling is unchanged by this launch workflow.
+Explicit `controller:=learned` still selects the older learned controller.
+
+
 The contact-free Conga controller is an **experimental Go2 hardware candidate**. The packaged policy has passed offline replay and x86 Gazebo integration. Physical Go2 motion, onboard ARM64 execution, and hardware timing are unverified. Use a lab-approved support rig with an operator at the robot and a verified independent stop for the first hardware session.
 
 The destination laptop can build and simulate from this Quad-SDK checkout alone. For hardware, run both the driver and its 50 Hz CPU worker on the same Linux computer with access to the robot’s Unitree Ethernet subnet. This can be the onboard computer or a directly connected laptop on a verified wired link. Issue first-session commands from a second shell on that same computer, over SSH if needed. Keep the known-good walking checkout and launch command available for rollback.

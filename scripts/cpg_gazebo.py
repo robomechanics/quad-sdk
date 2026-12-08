@@ -2,6 +2,7 @@
 """Contact-free Conga bridge: encoder/IMU input, existing robot_driver READY gate.
 Simulation truth is recorded for evaluation only. Hardware uses atomic raw samples.
 """
+from collections import deque
 import argparse
 import json
 import math
@@ -22,7 +23,19 @@ def main():
     p.add_argument('--robot-ns', default='/robot_1')
     p.add_argument('--hardware', action='store_true')
     p.add_argument('--trace', type=Path, required=True)
+    p.add_argument('--sim-unlatched-timing', choices=['true', 'false'], default='false')
+    p.add_argument('--sim-sensor-delay', type=float, default=0.)
+    p.add_argument('--sim-command-gap', type=float, default=0.)
+    p.add_argument('--sim-worker-delay', type=float, default=0.)
     args, ros_args = p.parse_known_args()
+    if not math.isfinite(args.sim_worker_delay) or not 0 <= args.sim_worker_delay <= .075:
+        p.error('Worker delay must be between 0 and 75 ms')
+    experiment = args.sim_unlatched_timing == 'true'
+    if not all(math.isfinite(v) and 0 <= v <= .2 for v in (args.sim_sensor_delay, args.sim_command_gap)):
+        p.error('Simulation delays must be between 0 and 200 ms')
+    if args.hardware and (experiment or args.sim_sensor_delay or args.sim_command_gap or args.sim_worker_delay):
+        p.error('Timing experiment is simulation-only')
+
     sys.path.insert(0, str(args.conga_root))
     from deploy.cpg.quad_sdk import decode_state, encode_command
     from deploy.cpg.safety import CommandEnvelope
@@ -42,7 +55,8 @@ def main():
                 raise RuntimeError('Simulation requires sim time; hardware requires wall time')
             self.worker = subprocess.Popen(
                 [args.policy_python, str(Path(__file__).with_name('conga_worker.py')),
-                 '--conga-root', str(args.conga_root), '--selection', str(args.selection)], stdin=subprocess.PIPE,
+                 '--conga-root', str(args.conga_root), '--selection', str(args.selection),
+                 '--sim-min-response-seconds', str(args.sim_worker_delay)], stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, text=True, bufsize=1)
             if not select.select([self.worker.stdout], [], [], 20)[0]:
                 self.close_worker(); raise RuntimeError('Policy initialization timeout')
@@ -53,6 +67,8 @@ def main():
             if len(self.limits)!=3 or not all(math.isfinite(x) and x>=0 for x in self.limits):
                 self.close_worker(); raise ValueError('Invalid command limits')
             self.latest = {}; self.truth = None
+            self.sensor_queue = deque()
+            self.experiment_start = None
             self.mode = 0; self.velocity = [0.,0.,0.]; self.command_time = -math.inf
             self.stand_requested=False
             self.tick = 0; self.previous = None; self.started = False; self.fault = None
@@ -113,15 +129,23 @@ def main():
             now = self.now()
             if len(self.latest)!=2: return
             # Only encoders and IMU participate in control.
-            stamps = [self.stamp(m) for m in self.latest.values()]
-            if any(not -.01 <= now-s <= .05 for s in stamps) or max(stamps)-min(stamps)>.025:
+            if self.experiment_start is None: self.experiment_start = now
+            elapsed = now - self.experiment_start
+            # Delay complete snapshots, preserving the original sensor stamps.
+            self.sensor_queue.append((now, dict(self.latest)))
+            delayed = None
+            while self.sensor_queue and self.sensor_queue[0][0] <= now - args.sim_sensor_delay + 1e-8:
+                delayed = self.sensor_queue.popleft()[1]
+            if delayed is None: return
+            stamps = [self.stamp(m) for m in delayed.values()]
+            if not experiment and (any(not -.01 <= now-s <= .05 for s in stamps) or max(stamps)-min(stamps)>.025):
                 if self.started: self.fail('Stale or unsynchronized Gazebo sensors: '+str(dict(zip(['joints','imu'],[now-s for s in stamps]))))
                 return
-            if self.previous is not None and not .01 <= now-self.previous <= .04:
+            if not experiment and self.previous is not None and not .01 <= now-self.previous <= .04:
                 self.fail('Missed simulation control tick'); return
             try:
                 force = SimpleNamespace(foot_force_raw=[0.]*4)
-                sensor = decode_state(self.latest['joints'], self.latest['imu'], force, self.tick*.02)
+                sensor = decode_state(delayed['joints'], delayed['imu'], force, self.tick*.02)
                 sensor.pop('foot_force')  # No physical force crosses the process boundary.
                 if args.hardware:
                     if self.source_tick == self.consumed_tick:
@@ -135,14 +159,19 @@ def main():
                 request = {'sensor':sensor, 'velocity':velocity, 'telemetry':True,'request_stand':self.stand_requested}
                 start = time.monotonic()
                 self.worker.stdin.write(json.dumps(request)+'\n'); self.worker.stdin.flush()
-                if not select.select([self.worker.stdout],[],[],.02 if args.hardware else .05)[0]:
+                if not select.select([self.worker.stdout],[],[],.1 if args.sim_worker_delay else (.02 if args.hardware else .05))[0]:
                     raise RuntimeError('Policy worker missed inference deadline')
                 reply = json.loads(self.worker.stdout.readline())
                 if 'fault' in reply: raise RuntimeError(reply['fault'])
-                self.pub.publish(encode_command(reply['target_sdk'],reply['kp_sdk'],reply['kd_sdk'],
-                    LegCommandArray,LegCommand,MotorCommand,self.get_clock().now().to_msg()))
+                # Every two seconds after settling, drop outgoing target packets.
+                dropped = elapsed >= 10 and (elapsed - 10) % 2 < args.sim_command_gap - 1e-8
+                if not dropped:
+                    self.pub.publish(encode_command(reply['target_sdk'],reply['kp_sdk'],reply['kd_sdk'],
+                        LegCommandArray,LegCommand,MotorCommand,self.get_clock().now().to_msg()))
                 row = dict(time=now, tick=self.tick, sensor=sensor, velocity=velocity,
-                           worker_ms=1000*(time.monotonic()-start), **reply)
+                           sensor_age=max(now-s for s in stamps), command_dropped=dropped,
+                           worker_ms=1000*(time.monotonic()-start),
+                           worker_delay_requested_ms=1000*args.sim_worker_delay, **reply)
                 if self.truth:
                     b=self.truth.body
                     row['truth_position']=[b.pose.position.x,b.pose.position.y,b.pose.position.z]

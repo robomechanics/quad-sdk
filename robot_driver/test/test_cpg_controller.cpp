@@ -69,3 +69,30 @@ TEST(CpgGate, HardwareRequiresExplicitEnableOnly) {
     else { EXPECT_THROW(CpgController(node,"",nullptr),std::runtime_error); }
   }
 }
+
+TEST_F(CpgSink,SimulationTimingExperimentHoldsAndResumesButRejectsInvalidTargets) {
+  sink.reset();
+  node->set_parameter(rclcpp::Parameter("cpg.sim_unlatched_timing",true));
+  sink=std::make_unique<CpgController>(node,"",nullptr);
+  send();
+  std::this_thread::sleep_for(std::chrono::milliseconds(120));
+  ASSERT_TRUE(sink->computeLegCommandArray(state,output,grf));
+  EXPECT_FALSE(sink->faulted());
+  EXPECT_EQ(output.leg_commands[0].motor_commands[0].kp,25.);
+  command.header.stamp=node->now();
+  command.leg_commands[0].motor_commands[0].pos_setpoint=.1;
+  send();
+  ASSERT_TRUE(sink->computeLegCommandArray(state,output,grf));
+  EXPECT_DOUBLE_EQ(output.leg_commands[0].motor_commands[0].pos_setpoint,.1);
+  command.leg_commands[0].motor_commands[0].kp=26.;
+  send();expectDamping();
+}
+TEST(CpgGate,HardwareRejectsTimingExperiment) {
+  if(!rclcpp::ok()){int argc=0;char** argv=nullptr;rclcpp::init(argc,argv);}
+  rclcpp::NodeOptions opts;opts.automatically_declare_parameters_from_overrides(true);
+  opts.parameter_overrides({rclcpp::Parameter("is_hardware",true),
+    rclcpp::Parameter("cpg.hardware_enabled",true),
+    rclcpp::Parameter("cpg.sim_unlatched_timing",true)});
+  auto node=rclcpp::Node::make_shared("conga_timing_gate",opts);
+  EXPECT_THROW(CpgController(node,"",nullptr),std::runtime_error);
+}
